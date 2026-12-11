@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Plumbing Pro Simulator 2.0</title>
+<title>Plumbing Pro Simulator 2.1</title>
 <style>
 :root{--bg:#101820;--panel:#192631;--panel2:#223442;--line:#344957;--text:#edf4f7;--muted:#a9bbc5;--accent:#48b8e8;--danger:#e56c65;--good:#65c69a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
@@ -44,7 +44,7 @@ label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}select{wi
 </script>
 </head>
 <body>
-<header><div><strong>🔧 PLUMBING PRO SIMULATOR</strong><br><small>3D DWV training lab · Version 2.0</small></div><small id="saveState">Local session</small></header>
+<header><div><strong>🔧 PLUMBING PRO SIMULATOR</strong><br><small>3D DWV training lab · Version 2.1</small></div><small id="saveState">Local session</small></header>
 <div id="app">
 <aside>
  <section class="group library">
@@ -145,22 +145,89 @@ const defs=[
 ];
 const lib=document.getElementById('library');
 function makeTubePath(points,r,parent,material=pvc){for(let i=0;i<points.length-1;i++)pipe(parent,points[i],points[i+1],r)}
-function hub(parent,pos,axis,r,len){const g=new THREE.Group();g.position.set(...pos);g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...axis).normalize());parent.add(g);const socketR=r*1.28;const shell=new THREE.Mesh(annulusGeometry(socketR,r*.78,len,40),pvc);shell.castShadow=true;shell.receiveShadow=true;g.add(shell);const lip=new THREE.Mesh(new THREE.TorusGeometry(socketR*.97,.025,12,40),pvc);lip.position.y=len/2;g.add(lip);return g}
-function addElbow(g,angle=Math.PI/2,short=false){const r=.15,R=short?.48:.78;const pts=[];for(let i=0;i<=18;i++){let t=i/18*angle;pts.push([R*Math.sin(t),R*(1-Math.cos(t)),0])}curvedPipe(g,pts,r);hub(g,[0,0,0],[0,1,0],r,.35);let end=pts.at(-1);hub(g,[end[0],end[1],0],[Math.sin(angle),Math.cos(angle),0],r,.35)}
+function hub(parent,pos,axis,r,len){
+ // A real socket hub: the opening is coaxial with the pipe, not a sideways loop.
+ // The subtle rim sits in the plane of the socket mouth (perpendicular to its axis).
+ const g=new THREE.Group();g.position.set(...pos);
+ g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...axis).normalize());
+ parent.add(g);
+ const socketR=r*1.24;
+ const shell=new THREE.Mesh(annulusGeometry(socketR,r*.78,len,48),pvc);
+ shell.castShadow=true;shell.receiveShadow=true;g.add(shell);
+ const lip=new THREE.Mesh(new THREE.TorusGeometry(socketR*.985,.010,8,48),pvc);
+ lip.rotation.x=Math.PI/2;
+ lip.position.y=len/2-.006;
+ lip.castShadow=true;g.add(lip);
+ return g;
+}
+function socketAtMouth(parent,mouth,outwardAxis,r,len=.42){
+ // DWV hub sits behind the socket mouth; the lip is at the open end.
+ const axis=new THREE.Vector3(...outwardAxis).normalize();
+ const center=new THREE.Vector3(...mouth).addScaledVector(axis,-len/2);
+ const socket=hub(parent,center.toArray(),axis.toArray(),r,len);
+ return socket;
+}
+function addElbow(g,angle=Math.PI/2,style='long',r=.16){
+ // One-piece hollow DWV elbow. The centerline radius is proportional to pipe size:
+ // long sweep = broad quarter-circle; short turn = tight quarter-circle;
+ // 45-degree elbow = a true 45-degree change of direction. No tabs or handles.
+ const bendRadius = style==='short' ? 1.42*r :
+                    style==='45' ? 2.35*r :
+                    style==='eighth' ? 2.75*r : 2.75*r;
+ const socketLen=2.35*r;
+ const startMouth=[0,-socketLen,0];
+ const startTangent=[0,0,0];
+ const arcEnd=[bendRadius*(1-Math.cos(angle)),bendRadius*Math.sin(angle),0];
+ const endAxis=[Math.sin(angle),Math.cos(angle),0];
+ const endMouth=[arcEnd[0]+endAxis[0]*socketLen,arcEnd[1]+endAxis[1]*socketLen,0];
+ const pts=[startMouth,startTangent];
+ const steps=56;
+ for(let i=1;i<=steps;i++){
+   const t=angle*i/steps;
+   pts.push([bendRadius*(1-Math.cos(t)),bendRadius*Math.sin(t),0]);
+ }
+ pts.push(endMouth);
+ curvedPipe(g,pts,r);
+ // Bell sockets are aligned exactly with each open end of the swept tube.
+ socketAtMouth(g,startMouth,[0,-1,0],r,socketLen);
+ socketAtMouth(g,endMouth,endAxis,r,socketLen);
+}
 function createModel(type,size){const g=new THREE.Group();let r= size==='1½″'?.085:size==='2″'?.105:size==='3″'?.13:.16;let L=.95;
-if(type==='elbow'||type==='elbowShort'||type==='elbow45')addElbow(g,type==='elbow45'?Math.PI/4:Math.PI/2,type==='elbowShort');
+if(type==='elbow')addElbow(g,Math.PI/2,'long',r);
+if(type==='elbowShort')addElbow(g,Math.PI/2,'short',r);
+if(type==='elbow45')addElbow(g,Math.PI/4,'45',r);
 if(type==='tee'||type==='testtee'){pipe(g,[-.52,0,0],[.52,0,0],r);pipe(g,[0,0,0],[0,.7,0],r);hub(g,[-.5,0,0],[1,0,0],r,.32);hub(g,[.5,0,0],[-1,0,0],r,.32);hub(g,[0,.65,0],[0,-1,0],r,.32);if(type==='testtee')hub(g,[0,.75,0],[0,1,0],r*.8,.18)}
 if(type==='wye'||type==='combo'){pipe(g,[-.6,0,0],[.6,0,0],r);pipe(g,[0,0,0],[.52,.52,0],r);hub(g,[-.58,0,0],[1,0,0],r,.34);hub(g,[.58,0,0],[-1,0,0],r,.34);hub(g,[.49,.49,0],[-.707,-.707,0],r,.34);if(type==='combo'){pipe(g,[.52,.52,0],[.68,.72,0],r*.95)}}
 if(type==='doubleTee'){pipe(g,[-.55,0,0],[.55,0,0],r);pipe(g,[0,0,0],[0,.62,0],r);pipe(g,[0,0,0],[0,-.62,0],r);hub(g,[-.55,0,0],[1,0,0],r,.3);hub(g,[.55,0,0],[-1,0,0],r,.3);hub(g,[0,.6,0],[0,-1,0],r,.3);hub(g,[0,-.6,0],[0,1,0],r,.3)}
 if(type==='ptrap'){pipe(g,[-.55,.35,0],[-.25,.35,0],r);pipe(g,[-.25,.35,0],[-.25,-.25,0],r);pipe(g,[-.25,-.25,0],[.25,-.25,0],r);pipe(g,[.25,-.25,0],[.25,.35,0],r);pipe(g,[.25,.35,0],[.55,.35,0],r);hub(g,[-.55,.35,0],[1,0,0],r,.28);hub(g,[.55,.35,0],[-1,0,0],r,.28)}
 if(type==='coupling'){hub(g,[-.36,0,0],[1,0,0],r,.72)}
 if(type==='reducer'){const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r*1.2,.7,32),pvc);m.rotation.z=Math.PI/2;g.add(m);hub(g,[-.36,0,0],[1,0,0],r*1.2,.2);hub(g,[.36,0,0],[-1,0,0],r*.72,.2)}
-if(type==='cleanout'){pipe(g,[-.4,0,0],[.4,0,0],r);hub(g,[-.4,0,0],[1,0,0],r,.3);hub(g,[.4,0,0],[-1,0,0],r,.3);hub(g,[0,.32,0],[0,-1,0],r,.28);const cap=new THREE.Mesh(annulusGeometry(r*1.18,r*.15,.12,40),pvc);cap.position.y=.5;g.add(cap)}
+if(type==='cleanout'){
+ // DWV cleanout adapter: straight vertical body, lateral branch, female cleanout socket and removable threaded plug.
+ pipe(g,[0,-.54,0],[0,.39,0],r);
+ hub(g,[0,-.48,0],[0,-1,0],r,.38);
+ pipe(g,[-.68,-.16,0],[-.04,-.16,0],r*.92);
+ hub(g,[-.68,-.16,0],[-1,0,0],r*.92,.38);
+ // Raised female cleanout boss around the top opening.
+ const boss=new THREE.Mesh(annulusGeometry(r*1.42,r*.80,.19,48),pvc);boss.position.y=.47;g.add(boss);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(r*1.39,.025,12,48),pvc);rim.position.y=.565;g.add(rim);
+ // Short round threaded cap with a low hex wrench head (not a tall solid cylinder).
+ const capBody=new THREE.Mesh(new THREE.CylinderGeometry(r*1.12,r*1.12,.13,48),pvc);capBody.position.y=.61;g.add(capBody);
+ for(let i=0;i<4;i++){const ridge=new THREE.Mesh(new THREE.TorusGeometry(r*1.12,.012,8,48),pvc);ridge.rotation.x=Math.PI/2;ridge.position.y=.56+i*.032;g.add(ridge)}
+ const capHead=new THREE.Mesh(new THREE.CylinderGeometry(r*.88,r*.88,.095,6),pvc);capHead.position.y=.72;capHead.rotation.y=Math.PI/6;g.add(capHead);
+}
 if(type==='doubleWye'){pipe(g,[-.62,0,0],[.62,0,0],r);for(const side of [-1,1]){pipe(g,[side*.05,0,0],[side*.52,.48,0],r);hub(g,[side*.60,0,0],[-side,0,0],r,.32);hub(g,[side*.52,.48,0],[-side*.72,-.69,0],r,.34)}}
-if(type==='plug'){hub(g,[0,0,0],[0,1,0],r,.30);const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*1.22,r*1.22,.16,6),pvc);cap.position.y=.42;g.add(cap);const slot=new THREE.Mesh(new THREE.BoxGeometry(r*1.1,.025,r*.18),dark);slot.position.y=.51;g.add(slot)}
+if(type==='plug'){
+ // Separate cleanout plug: threaded cylindrical shank with a raised hex wrench head.
+ const shank=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r*.86,.34,40),pvc);shank.position.y=-.04;g.add(shank);
+ for(let i=0;i<5;i++){const thread=new THREE.Mesh(new THREE.TorusGeometry(r*.84,.014,8,40),pvc);thread.rotation.x=Math.PI/2;thread.position.y=-.18+i*.065;g.add(thread)}
+ const shoulder=new THREE.Mesh(new THREE.CylinderGeometry(r*1.02,r*.94,.08,40),pvc);shoulder.position.y=.17;g.add(shoulder);
+ const head=new THREE.Mesh(new THREE.CylinderGeometry(r*1.18,r*1.18,.17,6),pvc);head.position.y=.29;head.rotation.y=Math.PI/6;g.add(head);
+ // Small flat top face makes the hex head read clearly in the isometric view.
+}
 if(type==='closetBend'){pipe(g,[0,-.48,0],[0,.18,0],r);curvedPipe(g,[[0,-.48,0],[0,-.1,0],[.10,.22,0],[.42,.35,0],[.72,.35,0]],r);hub(g,[0,-.48,0],[0,-1,0],r,.34);hub(g,[.72,.35,0],[1,0,0],r,.34)}
 if(type==='trapAdapter'){pipe(g,[-.38,0,0],[.38,0,0],r*.85);hub(g,[-.38,0,0],[1,0,0],r,.32);hub(g,[.38,0,0],[-1,0,0],r*.82,.32);const collar=new THREE.Mesh(annulusGeometry(r*1.25,r*.78,.14,40),pvc);collar.position.x=.12;collar.rotation.z=Math.PI/2;g.add(collar)}
-if(type==='eighthBend'){addElbow(g,Math.PI/4,false)}
+if(type==='eighthBend'){addElbow(g,Math.PI/4,'eighth',r)}
 g.userData={type,size};return g}
 function snapshot(){history.push(items.map(o=>({type:o.userData.type,size:o.userData.size,pos:o.position.toArray(),rot:o.rotation.y})));if(history.length>40)history.shift();document.getElementById('undo').disabled=false}
 function restore(s){fixtures.clear();items=[];s.forEach(d=>{let o=createModel(d.type,d.size);o.position.fromArray(d.pos);o.rotation.y=d.rot;fixtures.add(o);items.push(o)});select(null)}
