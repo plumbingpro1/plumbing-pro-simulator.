@@ -1,272 +1,145 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Plumbing Pro Simulator</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Plumbing Pro Simulator 2.0</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#10151e;color:#f1f5f9;font-family:Arial,sans-serif}
-header{background:#202a39;padding:18px}
-header h1{margin:0;color:#50a5ff}
-header p{margin:6px 0 0;color:#aab7c8}
-main{max-width:1200px;margin:auto;padding:14px}
-.tabs,.controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-button,select{background:#263448;color:white;border:1px solid #50627b;border-radius:8px;padding:11px;cursor:pointer}
-button:hover{border-color:#50a5ff}
-button.active{background:#1674cf}
-.panel{background:#1a2432;border:1px solid #35445a;border-radius:12px;padding:14px;margin-bottom:14px}
-#scene{height:500px;background:#dce5e9;border-radius:9px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center}
-#house{width:90%;height:90%;transition:transform .4s}
-#house.plan{transform:perspective(900px) rotateX(0deg)}
-#house.angle{transform:perspective(900px) rotateX(12deg)}
-#house svg{width:100%;height:100%;overflow:visible}
-.wall{fill:#fff;stroke:#273747;stroke-width:7}
-.room{fill:#edf2f5;stroke:#8999a5;stroke-width:2}
-.pipe{fill:none;stroke:#d83c32;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
-.water{fill:none;stroke:#268bd2;stroke-width:5;stroke-linecap:round}
-.fixture{fill:#fff;stroke:#273747;stroke-width:3}
-.fitting{cursor:pointer}
-.fitting circle{fill:#ffcf4b;stroke:#7b5010;stroke-width:2}
-.fitting text{font-size:12px;fill:#111;font-weight:bold}
-#fittingList{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
-.fitbutton{font-size:13px;text-align:center}
-#log{background:#0c121b;padding:12px;border-radius:8px;min-height:65px;color:#9fcfff}
-.tip{border-bottom:1px solid #39485b;padding:12px 0}
-.tip h3{color:#69b6ff;margin:0 0 6px}
-input{background:#111c29;color:white;border:1px solid #52647a;border-radius:7px;padding:10px;width:100%}
-.hidden{display:none}
-@media(max-width:600px){
-#scene{height:390px}
-#house{width:100%;height:100%}
+:root{--bg:#101820;--panel:#192631;--panel2:#223442;--line:#344957;--text:#edf4f7;--muted:#a9bbc5;--accent:#48b8e8;--danger:#e56c65;--good:#65c69a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+header{height:54px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;background:#0c141b;border-bottom:1px solid var(--line)}
+header strong{font-size:16px;letter-spacing:.2px}header small{color:var(--muted)}
+#app{display:grid;grid-template-columns:270px 1fr;height:calc(100dvh - 54px)}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#b8cbd5;margin:8px 0}
+.group{margin-bottom:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+button,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px;cursor:pointer}
+button:active{transform:scale(.98)}button.primary{background:#12668a;border-color:#248db5}button.danger{background:#602c2c;border-color:#9a4848}button:disabled{opacity:.35;cursor:not-allowed}
+.fit{min-height:62px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.fit b{font-size:12px}.fit span{font-size:11px;color:var(--muted)}
+label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}select{width:100%}
+#viewport{position:relative;min-width:0;background:#dce5e8}canvas{display:block;width:100%;height:100%;touch-action:none}
+#toolbar{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+#toolbar button{pointer-events:auto;background:#13232ddd;padding:8px 10px;font-size:12px}
+#status{position:absolute;bottom:12px;left:12px;right:12px;background:#10202ddd;border:1px solid #526875;border-radius:9px;padding:9px 11px;color:#edf4f7;font-size:12px;pointer-events:none}
+#selected{color:#80d8ff;font-weight:700}
+#mobilebar{display:none}
+.note{font-size:11px;color:var(--muted);line-height:1.45}
+@media(max-width:760px){
+ #app{grid-template-columns:1fr;grid-template-rows:1fr 220px}
+ #viewport{grid-row:1;grid-column:1;min-height:0}
+ aside{grid-row:2;grid-column:1;border-right:0;border-top:1px solid var(--line);padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:auto}
+ .group{margin:0}.group.library{grid-column:1/-1}
+ .grid{grid-template-columns:repeat(3,1fr)}.fit{min-height:50px;padding:6px}
+ h3{margin:4px 0}.note{display:none}
+ #status{font-size:11px;bottom:7px}
 }
 </style>
 </head>
 <body>
-<header>
-<h1>🔧 Plumbing Pro Simulator</h1>
-<p>Learn plumbing. Build systems. Master DWV.</p>
-</header>
-
-<main>
-<div class="tabs">
-<button class="active" onclick="showTab('build',this)">🏠 Build House</button>
-<button onclick="showTab('fittings',this)">🔩 DWV Fittings</button>
-<button onclick="showTab('tips',this)">📘 UPC Tips</button>
-</div>
-
-<section id="build" class="tab">
-<div class="panel">
-<h2>House Simulator</h2>
-<div class="controls">
-<button onclick="rotate(-90)">↶ Rotate Left</button>
-<button onclick="rotate(90)">↷ Rotate Right</button>
-<button onclick="topView()">Bird's-Eye View</button>
-<button onclick="sideView()">3D View</button>
-<button onclick="resetHouse()">Reset House</button>
-</div>
-
-<p id="viewLabel">Bird's-eye floor plan</p>
-<div id="scene">
-<div id="house" class="plan">
-<svg viewBox="0 0 600 440" id="drawing">
-<!-- House outline -->
-<rect class="wall" x="45" y="35" width="510" height="365"/>
-<!-- Rooms -->
-<rect class="room" x="52" y="42" width="210" height="155"/>
-<rect class="room" x="270" y="42" width="278" height="155"/>
-<rect class="room" x="52" y="205" width="210" height="188"/>
-<rect class="room" x="270" y="205" width="278" height="188"/>
-
-<g font-size="17" fill="#273747" font-weight="bold">
-<text x="120" y="70">BATHROOM 1</text>
-<text x="355" y="70">KITCHEN</text>
-<text x="100" y="235">LAUNDRY</text>
-<text x="350" y="235">BATHROOM 2</text>
-</g>
-
-<!-- Fixtures -->
-<rect class="fixture" x="90" y="95" width="55" height="65" rx="8"/>
-<text x="95" y="132" font-size="12">TOILET</text>
-<rect class="fixture" x="170" y="95" width="55" height="35" rx="8"/>
-<text x="175" y="117" font-size="11">SINK</text>
-<rect class="fixture" x="350" y="95" width="85" height="45" rx="8"/>
-<text x="360" y="123" font-size="12">SINK</text>
-<rect class="fixture" x="95" y="275" width="65" height="45" rx="8"/>
-<text x="103" y="302" font-size="11">WASHER</text>
-<rect class="fixture" x="330" y="275" width="60" height="65" rx="8"/>
-<text x="337" y="311" font-size="11">TOILET</text>
-<rect class="fixture" x="430" y="275" width="70" height="45" rx="8"/>
-<text x="435" y="302" font-size="11">TUB</text>
-
-<!-- Main drain -->
-<path class="pipe" d="M117 160 V185 H205 V220 H305 V250 H355 V350 H500"/>
-<path class="pipe" d="M197 130 V185"/>
-<path class="pipe" d="M390 140 V250"/>
-<path class="pipe" d="M127 320 V350"/>
-<path class="pipe" d="M460 320 V350"/>
-<path class="water" d="M117 160 V185 H205"/>
-<text x="380" y="380" font-size="13" fill="#b52c27">MAIN BUILDING DRAIN</text>
-<g id="placedFittings"></g>
-</svg>
-</div>
-</div>
-<p>Choose a fitting, then tap anywhere inside the house to place it.</p>
-<div id="log">Simulator ready. Select a DWV fitting to begin.</div>
-</div>
-</section>
-
-<section id="fittings" class="tab hidden">
-<div class="panel">
-<h2>DWV Fitting Library</h2>
-<p>Select a fitting to place it in the house simulator.</p>
-<div id="fittingList"></div>
-</div>
-</section>
-
-<section id="tips" class="tab hidden">
-<div class="panel">
-<h2>📘 Plumbing Code Tips</h2>
-<p>Study reminders for plumbing installations. These are general learning notes, not verbatim UPC code sections.</p>
-<input id="tipSearch" placeholder="Search code topics..." oninput="searchTips()">
-<div id="tipList"></div>
-<p><b>Official reference:</b> Use the UPC edition adopted by your local jurisdiction. Code requirements and amendments can vary.</p>
-</div>
-</section>
+<header><div><strong>🔧 PLUMBING PRO SIMULATOR</strong><br><small>3D DWV training lab · Version 2.0</small></div><small id="saveState">Local session</small></header>
+<div id="app">
+<aside>
+ <section class="group library">
+  <h3>DWV fitting library</h3>
+  <label for="size">Pipe size</label><select id="size"><option>1½″</option><option>2″</option><option>3″</option><option selected>4″</option></select>
+  <div class="grid" id="library"></div>
+  <p class="note">Choose a fitting to add it to the work area. Models are procedural 3D shapes with visible hubs and openings.</p>
+ </section>
+ <section class="group">
+  <h3>Selected fitting</h3>
+  <div class="grid">
+   <button id="rotate">↻ Rotate 45°</button><button id="duplicate">＋ Duplicate</button>
+   <button id="delete" class="danger">✕ Delete</button><button id="undo">↶ Undo</button>
+  </div>
+  <label for="moveStep">Move step</label><select id="moveStep"><option value=".25">¼ ft</option><option value=".5" selected>½ ft</option><option value="1">1 ft</option></select>
+  <div class="grid">
+   <button id="left">← Left</button><button id="right">Right →</button>
+   <button id="up">↑ Back</button><button id="down">↓ Front</button>
+  </div>
+ </section>
+ <section class="group">
+  <h3>Camera views</h3>
+  <div class="grid">
+   <button id="bird">Bird's-eye</button><button id="iso">3D Isometric</button>
+   <button id="front">Front</button><button id="reset">Reset view</button>
+  </div>
+ </section>
+</aside>
+<main id="viewport">
+ <div id="toolbar"><button id="toggleHouse">Hide house</button><button id="clear">Clear fittings</button><button id="help">How to use</button></div>
+ <div id="status">Tap a fitting in the library to add it. Drag to orbit; pinch to zoom. <span id="selected"></span></div>
 </main>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
-<script>
-let rotation=0;
-let selected=null;
-let count=0;
-
-const fittings=[
-"Sanitary Tee","Wye","Combination Wye & 1/8 Bend",
-"Long Sweep 90","Short 90","45 Degree Elbow",
-"Double Wye","Double Sanitary Tee","P-Trap",
-"Closet Bend","Cleanout Tee","Cleanout Plug",
-"Reducer","Coupling","Cap","Test Tee",
-"Offset Closet Flange","Street 45","Street 90",
-"Hub Adapter","Backwater Valve","Floor Drain"
+const viewport=document.getElementById('viewport');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xdce5e8);
+scene.fog=new THREE.Fog(0xdce5e8,28,65);
+const camera=new THREE.PerspectiveCamera(42,1,.1,150);camera.position.set(13,11,15);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;viewport.prepend(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,2,0);controls.maxPolarAngle=Math.PI*.49;controls.minDistance=5;controls.maxDistance=35;
+scene.add(new THREE.HemisphereLight(0xffffff,0x788995,2.1));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(color,rough=.55,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const pvc=mat(0xf1f0e9,.32),inside=mat(0xd2d0c8,.65),floorMat=mat(0xb7c5c8),wallMat=mat(0xe8eeee,.9),wood=mat(0xb7a58d);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(36,30),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.08;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(30,30,0x80949b,0xaab9bd);grid.position.y=-.065;scene.add(grid);
+const house=new THREE.Group();scene.add(house);
+function box(parent,w,h,d,x,y,z,m,opacity=1){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;if(opacity<1){o.material=m.clone();o.material.transparent=true;o.material.opacity=opacity;o.material.side=THREE.DoubleSide;}parent.add(o);return o}
+box(house,12,.18,9,0,0,0,wood);
+box(house,12,5,.16,0,2.5,-4.5,wallMat,.30);box(house,.16,5,9,-6,2.5,0,wallMat,.30);box(house,.16,5,9,6,2.5,0,wallMat,.30);
+box(house,12,5,.16,0,2.5,4.5,wallMat,.16);
+for(let x of [-3,0,3])box(house,.08,5,.08,x,2.5,0,wood,.5);
+for(let z of [-1.5,1.5])box(house,12,.06,.06,0,2.5,z,wood,.35);
+const pipeMat=mat(0xf2f0e9,.3),dark=mat(0xaaa99f,.5);
+function pipe(parent,a,b,r=.13){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),dir=B.clone().sub(A);const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dir.length(),24),pipeMat);mesh.position.copy(A).add(B).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());mesh.castShadow=true;parent.add(mesh);return mesh}
+pipe(house,[-4,.35,-2],[-4,.35,3],.14);pipe(house,[-4,.35,3],[4,.35,3],.14);pipe(house,[4,.35,3],[4,.35,-2],.14);pipe(house,[4,.35,-2],[1,.35,-2],.14);
+pipe(house,[-4,.35,-2],[-4,4,-2],.11);pipe(house,[4,.35,-2],[4,4,-2],.11);pipe(house,[0,.35,3],[0,4,3],.11);
+const fixtures=new THREE.Group();scene.add(fixtures);
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let selected=null,items=[],history=[];
+const defs=[
+ ['90° long sweep','elbow'],['90° short turn','elbowShort'],['45° elbow','elbow45'],['Sanitary tee','tee'],['Wye','wye'],['Combo wye + ⅛ bend','combo'],['Double sanitary tee','doubleTee'],['P-trap','ptrap'],['Coupling','coupling'],['Reducer','reducer'],['Cleanout adapter','cleanout'],['Test tee','testtee']
 ];
-
-const tips=[
-["Drainage Slope","Drainage piping needs proper slope based on pipe size and the adopted code. Verify the required grade before installation."],
-["Cleanouts","Cleanouts are required at specified locations to allow drainage piping to be accessed and serviced."],
-["Trap Seals","Fixture traps maintain a water seal that helps prevent sewer gases from entering the building."],
-["Trap Arms","Trap arm length and slope must comply with the applicable code and venting arrangement."],
-["Vent Systems","Venting protects trap seals and allows the drainage system to operate properly."],
-["Wyes","Wye fittings are commonly used to connect drainage branches in the direction of flow."],
-["Sanitary Tees","Sanitary tees are commonly used for certain vertical drainage connections. They are not interchangeable with every wye application."],
-["Long Sweep Fittings","Long-sweep fittings are used where drainage flow changes direction, subject to the applicable installation rules."],
-["Cleanout Access","Cleanouts must remain accessible. Avoid burying or permanently covering access points."],
-["Fixture Units","Drainage sizing depends on fixture-unit loading, pipe size, developed length, and applicable code requirements."],
-["Water Closets","Water closet connections must use approved fittings and comply with applicable sizing and installation rules."],
-["Testing","DWV systems must be tested using the approved method before being concealed or placed into service."]
-];
-
-function showTab(id,button){
-document.querySelectorAll('.tab').forEach(t=>t.classList.add('hidden'));
-document.getElementById(id).classList.remove('hidden');
-document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
-button.classList.add('active');
-}
-
-function rotate(degrees){
-rotation+=degrees;
-document.getElementById('house').style.transform=
-`rotate(${rotation}deg)`;
-document.getElementById('viewLabel').textContent=
-"Rotated house view: "+rotation+"°";
-}
-
-function topView(){
-document.getElementById('house').className='plan';
-document.getElementById('house').style.transform=`rotate(${rotation}deg)`;
-document.getElementById('viewLabel').textContent="Bird's-eye floor plan";
-}
-
-function sideView(){
-document.getElementById('house').className='angle';
-document.getElementById('house').style.transform=`perspective(900px) rotateX(12deg) rotate(${rotation}deg)`;
-document.getElementById('viewLabel').textContent="Angled 3D-style view";
-}
-
-function resetHouse(){
-rotation=0;
-document.getElementById('house').style.transform='rotate(0deg)';
-document.getElementById('placedFittings').innerHTML='';
-document.getElementById('viewLabel').textContent="Bird's-eye floor plan";
-document.getElementById('log').textContent="House reset.";
-count=0;
-}
-
-function buildFittings(){
-const list=document.getElementById('fittingList');
-fittings.forEach(name=>{
-const b=document.createElement('button');
-b.className='fitbutton';
-b.textContent=name;
-b.onclick=()=>{
-selected=name;
-document.getElementById('log').textContent=
-"Selected: "+name+". Tap inside the house to place it.";
-document.querySelectorAll('.fitbutton').forEach(x=>x.classList.remove('active'));
-b.classList.add('active');
-showTab('build',document.querySelector('.tabs button'));
-};
-list.appendChild(b);
-});
-}
-
-document.getElementById('drawing').addEventListener('click',function(e){
-if(!selected){
-document.getElementById('log').textContent="Select a fitting first.";
-return;
-}
-const rect=this.getBoundingClientRect();
-const x=(e.clientX-rect.left)/rect.width*600;
-const y=(e.clientY-rect.top)/rect.height*440;
-const svgNS="http://www.w3.org/2000/svg";
-const group=document.createElementNS(svgNS,'g');
-group.setAttribute('class','fitting');
-const circle=document.createElementNS(svgNS,'circle');
-circle.setAttribute('cx',x);
-circle.setAttribute('cy',y);
-circle.setAttribute('r',13);
-const text=document.createElementNS(svgNS,'text');
-text.setAttribute('x',x+16);
-text.setAttribute('y',y+4);
-text.textContent=selected;
-group.appendChild(circle);
-group.appendChild(text);
-document.getElementById('placedFittings').appendChild(group);
-count++;
-document.getElementById('log').textContent=
-"Placed "+selected+". Total fittings placed: "+count;
-});
-
-function buildTips(){
-const list=document.getElementById('tipList');
-list.innerHTML='';
-tips.forEach(t=>{
-const div=document.createElement('div');
-div.className='tip';
-div.innerHTML='<h3>'+t[0]+'</h3><p>'+t[1]+'</p>';
-list.appendChild(div);
-});
-}
-
-function searchTips(){
-const q=document.getElementById('tipSearch').value.toLowerCase();
-document.querySelectorAll('.tip').forEach(el=>{
-el.style.display=el.textContent.toLowerCase().includes(q)?'block':'none';
-});
-}
-
-buildFittings();
-buildTips();
+const lib=document.getElementById('library');
+function makeTubePath(points,r,parent,material=pvc){for(let i=0;i<points.length-1;i++)pipe(parent,points[i],points[i+1],r)}
+function hub(parent,pos,axis,r,len){const g=new THREE.Group();g.position.set(...pos);g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...axis).normalize());parent.add(g);const outer=new THREE.Mesh(new THREE.CylinderGeometry(r*1.23,r*1.23,len,32),pvc);outer.castShadow=true;g.add(outer);const bore=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r*.78,len+.012,32),inside);g.add(bore);const lip=new THREE.Mesh(new THREE.TorusGeometry(r*1.08,.035,10,32),pvc);lip.position.y=len/2;g.add(lip);return g}
+function addElbow(g,angle=Math.PI/2,short=false){const r=.15,R=short?.48:.78;const pts=[];for(let i=0;i<=18;i++){let t=i/18*angle;pts.push([R*Math.sin(t),R*(1-Math.cos(t)),0])}makeTubePath(pts,r,g);hub(g,[0,0,0],[0,1,0],r,.35);let end=pts.at(-1);hub(g,[end[0],end[1],0],[Math.sin(angle),Math.cos(angle),0],r,.35)}
+function createModel(type,size){const g=new THREE.Group();let r= size==='1½″'?.085:size==='2″'?.105:size==='3″'?.13:.16;let L=.95;
+if(type==='elbow'||type==='elbowShort'||type==='elbow45')addElbow(g,type==='elbow45'?Math.PI/4:Math.PI/2,type==='elbowShort');
+if(type==='tee'||type==='testtee'){pipe(g,[-.52,0,0],[.52,0,0],r);pipe(g,[0,0,0],[0,.7,0],r);hub(g,[-.5,0,0],[1,0,0],r,.32);hub(g,[.5,0,0],[-1,0,0],r,.32);hub(g,[0,.65,0],[0,-1,0],r,.32);if(type==='testtee')hub(g,[0,.75,0],[0,1,0],r*.8,.18)}
+if(type==='wye'||type==='combo'){pipe(g,[-.6,0,0],[.6,0,0],r);pipe(g,[0,0,0],[.52,.52,0],r);hub(g,[-.58,0,0],[1,0,0],r,.34);hub(g,[.58,0,0],[-1,0,0],r,.34);hub(g,[.49,.49,0],[-.707,-.707,0],r,.34);if(type==='combo'){pipe(g,[.52,.52,0],[.68,.72,0],r*.95)}}
+if(type==='doubleTee'){pipe(g,[-.55,0,0],[.55,0,0],r);pipe(g,[0,0,0],[0,.62,0],r);pipe(g,[0,0,0],[0,-.62,0],r);hub(g,[-.55,0,0],[1,0,0],r,.3);hub(g,[.55,0,0],[-1,0,0],r,.3);hub(g,[0,.6,0],[0,-1,0],r,.3);hub(g,[0,-.6,0],[0,1,0],r,.3)}
+if(type==='ptrap'){pipe(g,[-.55,.35,0],[-.25,.35,0],r);pipe(g,[-.25,.35,0],[-.25,-.25,0],r);pipe(g,[-.25,-.25,0],[.25,-.25,0],r);pipe(g,[.25,-.25,0],[.25,.35,0],r);pipe(g,[.25,.35,0],[.55,.35,0],r);hub(g,[-.55,.35,0],[1,0,0],r,.28);hub(g,[.55,.35,0],[-1,0,0],r,.28)}
+if(type==='coupling'){hub(g,[-.36,0,0],[1,0,0],r,.72)}
+if(type==='reducer'){const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r*1.2,.7,32),pvc);m.rotation.z=Math.PI/2;g.add(m);hub(g,[-.36,0,0],[1,0,0],r*1.2,.2);hub(g,[.36,0,0],[-1,0,0],r*.72,.2)}
+if(type==='cleanout'){pipe(g,[-.4,0,0],[.4,0,0],r);hub(g,[-.4,0,0],[1,0,0],r,.3);hub(g,[.4,0,0],[-1,0,0],r,.3);hub(g,[0,.32,0],[0,-1,0],r,.28);const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*1.1,r*1.1,.09,32),pvc);cap.position.y=.5;g.add(cap)}
+g.userData={type,size};return g}
+function snapshot(){history.push(items.map(o=>({type:o.userData.type,size:o.userData.size,pos:o.position.toArray(),rot:o.rotation.y})));if(history.length>40)history.shift();document.getElementById('undo').disabled=false}
+function restore(s){fixtures.clear();items=[];s.forEach(d=>{let o=createModel(d.type,d.size);o.position.fromArray(d.pos);o.rotation.y=d.rot;fixtures.add(o);items.push(o)});select(null)}
+function select(o){if(selected)selected.traverse(c=>{if(c.isMesh)c.material.emissive?.setHex(0x000000)});selected=o;if(o)o.traverse(c=>{if(c.isMesh&&c.material.emissive)c.material.emissive.setHex(0x234455)});document.getElementById('selected').textContent=o?'Selected: '+defs.find(d=>d[1]===o.userData.type)?.[0]+' · '+o.userData.size:'';document.getElementById('delete').disabled=!o;document.getElementById('rotate').disabled=!o;document.getElementById('duplicate').disabled=!o}
+document.getElementById('delete').disabled=document.getElementById('rotate').disabled=document.getElementById('duplicate').disabled=true;document.getElementById('undo').disabled=true;
+function add(type){snapshot();let o=createModel(type,document.getElementById('size').value);let n=items.length;o.position.set(((n%5)-2)*1.25,.65,Math.floor(n/5)*1.2-1);fixtures.add(o);items.push(o);select(o)}
+defs.forEach(([name,type])=>{let b=document.createElement('button');b.className='fit';b.innerHTML='<b>'+name+'</b><span>3D PVC · Add</span>';b.onclick=()=>add(type);lib.appendChild(b)});
+document.getElementById('rotate').onclick=()=>{if(!selected)return;snapshot();selected.rotation.y+=Math.PI/4};
+document.getElementById('delete').onclick=()=>{if(!selected)return;snapshot();fixtures.remove(selected);items=items.filter(x=>x!==selected);select(null)};
+document.getElementById('duplicate').onclick=()=>{if(!selected)return;snapshot();let o=createModel(selected.userData.type,selected.userData.size);o.position.copy(selected.position).add(new THREE.Vector3(.7,0,.7));o.rotation.copy(selected.rotation);fixtures.add(o);items.push(o);select(o)};
+document.getElementById('undo').onclick=()=>{if(history.length)restore(history.pop());document.getElementById('undo').disabled=!history.length};
+function move(dx,dz){if(!selected)return;snapshot();selected.position.x+=dx;selected.position.z+=dz}
+let step=()=>Number(document.getElementById('moveStep').value);
+document.getElementById('left').onclick=()=>move(-step(),0);document.getElementById('right').onclick=()=>move(step(),0);document.getElementById('up').onclick=()=>move(0,-step());document.getElementById('down').onclick=()=>move(0,step());
+document.getElementById('bird').onclick=()=>{camera.position.set(0,23,.01);controls.target.set(0,0,0);controls.update()};
+document.getElementById('iso').onclick=()=>{camera.position.set(13,11,15);controls.target.set(0,2,0);controls.update()};
+document.getElementById('front').onclick=()=>{camera.position.set(0,7,23);controls.target.set(0,2,0);controls.update()};
+document.getElementById('reset').onclick=()=>{camera.position.set(13,11,15);controls.target.set(0,2,0);controls.update()};
+let houseVisible=true;document.getElementById('toggleHouse').onclick=e=>{houseVisible=!houseVisible;house.visible=houseVisible;e.target.textContent=houseVisible?'Hide house':'Show house'};
+document.getElementById('clear').onclick=()=>{if(!items.length)return;if(confirm('Delete all placed fittings?')){snapshot();fixtures.clear();items=[];select(null)}};
+document.getElementById('help').onclick=()=>alert('ADD: choose a fitting from the library. SELECT: tap a fitting in the 3D scene. MOVE: use the direction buttons. ROTATE: turn selected fitting 45°. DELETE: remove a mistake. UNDO: restore the previous layout. Drag to orbit; pinch or scroll to zoom.');
+renderer.domElement.addEventListener('pointerdown',e=>{const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(fixtures.children,true);if(hits.length){let o=hits[0].object;while(o.parent&&o.parent!==fixtures)o=o.parent;if(o.parent===fixtures)select(o);}});
+function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(viewport);resize();
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+select(null);
 </script>
-</body>
-</html>
+</body></html>
