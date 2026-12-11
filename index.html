@@ -79,8 +79,24 @@ label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}select{wi
 </main>
 </div>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const statusBox=document.getElementById('status');
+statusBox.textContent='Loading 3D engine…';
+let THREE, OrbitControls;
+try {
+  // esm.sh bundles the matching Three.js dependency for mobile Safari.
+  THREE = await import('https://esm.sh/three@0.160.0');
+  ({ OrbitControls } = await import('https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js'));
+} catch (primaryError) {
+  try {
+    // Fallback CDN; the import map above maps OrbitControls' bare "three" import.
+    THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    ({ OrbitControls } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js'));
+  } catch (fallbackError) {
+    statusBox.textContent = '3D engine could not load. Check internet connection, then reload. Details: ' + (fallbackError?.message || primaryError?.message || 'CDN error');
+    throw fallbackError;
+  }
+}
+try {
 
 const viewport=document.getElementById('viewport');
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xdce5e8);
@@ -148,5 +164,10 @@ renderer.domElement.addEventListener('pointerdown',e=>{const rect=renderer.domEl
 function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(viewport);resize();
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 select(null);
+statusBox.textContent='3D house loaded. Tap a fitting in the library to add it.';
+} catch (error) {
+  statusBox.textContent='3D setup error: ' + (error?.message || String(error));
+  console.error(error);
+}
 </script>
 </body></html>
