@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Plumbing Pro Simulator 2.2</title>
+<title>Plumbing Pro Simulator 2.3</title>
 <style>
 :root{--bg:#101820;--panel:#192631;--panel2:#223442;--line:#344957;--text:#edf4f7;--muted:#a9bbc5;--accent:#48b8e8;--danger:#e56c65;--good:#65c69a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
@@ -25,6 +25,18 @@ label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}select{wi
 #selected{color:#80d8ff;font-weight:700}
 #mobilebar{display:none}
 .note{font-size:11px;color:var(--muted);line-height:1.45}
+#codeModal{display:none;position:fixed;inset:0;z-index:50;background:#071019dd;padding:14px;align-items:center;justify-content:center}
+#codeModal.open{display:flex}
+#codePanel{width:min(760px,100%);max-height:88dvh;overflow:auto;background:#172733;border:1px solid #496171;border-radius:14px;padding:16px;box-shadow:0 18px 60px #0009}
+#codePanel header{height:auto;padding:0 0 12px;background:transparent;border:0;gap:12px}
+#codePanel h2{font-size:18px;margin:0}
+#codePanel .close{font-size:20px;padding:5px 12px}
+#codeSearch{width:100%;padding:12px;border-radius:9px;border:1px solid var(--line);background:#0e1a23;color:var(--text);font:inherit;margin:8px 0 12px}
+.codeGroup{margin:12px 0}.codeGroup h3{font-size:13px;margin:8px 0;color:#91dafa}
+.codeItem{padding:10px 11px;border:1px solid #3b5362;border-radius:9px;background:#203442;margin:7px 0}
+.codeItem b{display:block;font-size:13px}.codeItem span{display:block;color:#c0d0d8;font-size:12px;margin-top:3px;line-height:1.4}
+.codeFoot{font-size:11px;line-height:1.5;color:#b8c8d0;margin-top:12px}
+.codeLink{display:inline-block;color:#8bdcff;margin-top:8px}
 @media(max-width:760px){
  #app{grid-template-columns:1fr;grid-template-rows:minmax(360px,1fr) 230px}
  #viewport{grid-row:1;grid-column:1;min-height:0}
@@ -44,7 +56,7 @@ label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}select{wi
 </script>
 </head>
 <body>
-<header><div><strong>🔧 PLUMBING PRO SIMULATOR</strong><br><small>3D DWV training lab · Version 2.2</small></div><small id="saveState">Local session</small></header>
+<header><div><strong>🔧 PLUMBING PRO SIMULATOR</strong><br><small>3D DWV training lab · Version 2.3</small></div><small id="saveState">Local session</small></header>
 <div id="app">
 <aside>
  <section class="group library">
@@ -74,9 +86,50 @@ label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}select{wi
  </section>
 </aside>
 <main id="viewport">
- <div id="toolbar"><button id="toggleHouse">Hide house</button><button id="clear">Clear fittings</button><button id="help">How to use</button></div>
+ <div id="toolbar"><button id="toggleHouse">Hide house</button><button id="clear">Clear fittings</button><button id="help">How to use</button><button id="upcTab">UPC DWV Code</button></div>
  <div id="status">Tap a fitting in the library to add it. Drag to orbit; pinch to zoom. <span id="selected"></span></div>
 </main>
+</div>
+<div id="codeModal" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+ <div id="codePanel">
+  <header><div><h2 id="codeTitle">UPC DWV Quick Reference</h2><small>2024 Uniform Plumbing Code · Chapter and section finder</small></div><button class="close" id="closeCode" aria-label="Close">✕</button></header>
+  <input id="codeSearch" type="search" placeholder="Search: slope, cleanout, fittings, DFU, vent…" autocomplete="off">
+  <div id="codeResults">
+   <section class="codeGroup"><h3>CHAPTER 7 · SANITARY DRAINAGE</h3>
+    <div class="codeItem" data-search="701 general sanitary drainage scope application"><b>701.0 · General</b><span>Scope and general requirements for sanitary drainage systems.</span></div>
+    <div class="codeItem" data-search="702 materials pipe fittings approved standards pvc"><b>702.0 · Materials</b><span>Approved drainage and vent pipe, fittings, and material standards.</span></div>
+    <div class="codeItem" data-search="703 building sewer building drain sewer connection"><b>703.0 · Building Sewer</b><span>Building sewer requirements and related connections.</span></div>
+    <div class="codeItem" data-search="704 drainage piping installation slope grade support protection"><b>704.0 · Drainage Piping Installation</b><span>Installation practices, including drainage pipe grade/slope and support. Check the applicable tables and local amendments.</span></div>
+    <div class="codeItem" data-search="705 joints solvent cement gasket pvc connection"><b>705.0 · Joints</b><span>Joining methods and joint requirements for drainage piping materials.</span></div>
+    <div class="codeItem" data-search="706 connections drainage piping fittings direction changes long sweep wye tee combo"><b>706.0 · Connections Between Drainage Piping and Fittings</b><span>Fitting types and connection arrangements, including changes in direction. Use this section when checking whether a fitting is permitted for a particular drainage connection.</span></div>
+    <div class="codeItem" data-search="707 prohibited joints connections"><b>707.0 · Prohibited Joints and Connections</b><span>Connections and joint arrangements that are not permitted.</span></div>
+    <div class="codeItem" data-search="708 cleanouts location spacing direction access"><b>708.0 · Cleanouts</b><span>Cleanout locations, spacing, access, and installation requirements.</span></div>
+    <div class="codeItem" data-search="709 fixture units dfu drainage load fixtures"><b>709.0 · Fixture Units</b><span>Drainage fixture unit values used to calculate system loads.</span></div>
+    <div class="codeItem" data-search="710 drainage system sizing pipe size building drain sewer horizontal branches stack"><b>710.0 · Drainage System Sizing</b><span>Tables and requirements used to size building drains, sewers, branches, and stacks.</span></div>
+   </section>
+   <section class="codeGroup"><h3>CHAPTER 8 · INDIRECT WASTES</h3>
+    <div class="codeItem" data-search="chapter 8 indirect waste air gap air break receptor"><b>Chapter 8 · Indirect Wastes</b><span>Indirect waste piping, air gaps/air breaks, waste receptors, and related special waste arrangements.</span></div>
+   </section>
+   <section class="codeGroup"><h3>CHAPTER 9 · VENTS</h3>
+    <div class="codeItem" data-search="901 vents general required trap seal protection"><b>901.0 · General</b><span>Vent system fundamentals, vents required, and trap seal protection.</span></div>
+    <div class="codeItem" data-search="903 vent materials standards"><b>903.0 · Materials</b><span>Materials and applicable standards for vent piping.</span></div>
+    <div class="codeItem" data-search="904 vent size sizing length tables"><b>904.0 · Size of Vents</b><span>Vent sizing and length requirements; consult the applicable tables.</span></div>
+    <div class="codeItem" data-search="905 vent pipe grades connections horizontal drainage pipe"><b>905.0 · Vent Pipe Grades and Connections</b><span>Vent pipe grade, connections, and arrangement.</span></div>
+    <div class="codeItem" data-search="908 wet venting bathroom group"><b>908.0 · Wet Venting</b><span>Vertical and horizontal wet-venting provisions.</span></div>
+    <div class="codeItem" data-search="910 combination waste vent system"><b>910.0 · Combination Waste and Vent Systems</b><span>Where combination waste and vent systems are allowed and their requirements.</span></div>
+    <div class="codeItem" data-search="911 circuit venting"><b>911.0 · Circuit Venting</b><span>When circuit venting is permitted and how it is arranged and sized.</span></div>
+   </section>
+   <section class="codeGroup"><h3>CHAPTER 10 · TRAPS AND INTERCEPTORS</h3>
+    <div class="codeItem" data-search="1001 traps general required"><b>1001.0 · General</b><span>General trap requirements and applicability.</span></div>
+    <div class="codeItem" data-search="1002 fixture traps trap arms vent length change direction"><b>1002.0 · Traps Protected by Vent Pipes</b><span>Fixture traps, trap arms, and protection by vent piping. Check the tables and limits in the adopted edition.</span></div>
+    <div class="codeItem" data-search="1003 traps described slip joint fittings size"><b>1003.0 · Traps — Described</b><span>Trap design and requirements, including slip-joint fittings and sizing.</span></div>
+    <div class="codeItem" data-search="1005 trap seals depth"><b>1005.0 · Trap Seals</b><span>Trap seal requirements.</span></div>
+    <div class="codeItem" data-search="1009 interceptors separators grease"><b>1009.0 · Interceptors and Separators</b><span>Interceptor/separator requirements, design, location, and maintenance.</span></div>
+   </section>
+  </div>
+  <p class="codeFoot">This is a navigation aid and plain-language topic summary, not the full copyrighted code text and not a substitute for the adopted code. Section numbering, amendments, and enforcement can vary by edition and jurisdiction. Confirm the code edition adopted where the work is being performed.</p>
+  <a class="codeLink" href="https://epubs.iapmo.org/2024/UPC/" target="_blank" rel="noopener">Open the official 2024 UPC online at IAPMO ↗</a>
+ </div>
 </div>
 <script type="module">
 const statusBox=document.getElementById('status');
@@ -102,6 +155,12 @@ try {
 }
 try {
 
+const codeModal=document.getElementById('codeModal');
+document.getElementById('upcTab').addEventListener('click',()=>codeModal.classList.add('open'));
+document.getElementById('closeCode').addEventListener('click',()=>codeModal.classList.remove('open'));
+codeModal.addEventListener('click',e=>{if(e.target===codeModal)codeModal.classList.remove('open')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')codeModal.classList.remove('open')});
+document.getElementById('codeSearch').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.codeItem').forEach(item=>{item.style.display=(!q||((item.dataset.search||'')+' '+item.textContent).toLowerCase().includes(q))?'':'none'});document.querySelectorAll('.codeGroup').forEach(group=>{group.style.display=[...group.querySelectorAll('.codeItem')].some(item=>item.style.display!=='none')?'':'none'})});
 const viewport=document.getElementById('viewport');
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xdce5e8);
 scene.fog=new THREE.Fog(0xdce5e8,28,65);
