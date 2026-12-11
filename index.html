@@ -44,14 +44,14 @@ label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}select{wi
 </script>
 </head>
 <body>
-<header><div><strong>🔧 PLUMBING PRO SIMULATOR</strong><br><small>3D DWV training lab · Version 2.1</small></div><small id="saveState">Local session</small></header>
+<header><div><strong>🔧 PLUMBING PRO SIMULATOR</strong><br><small>3D DWV training lab · Version 2.2</small></div><small id="saveState">Local session</small></header>
 <div id="app">
 <aside>
  <section class="group library">
   <h3>DWV fitting library</h3>
   <label for="size">Pipe size</label><select id="size"><option>1½″</option><option>2″</option><option>3″</option><option selected>4″</option></select>
   <div class="grid" id="library"></div>
-  <p class="note">Choose a fitting to add it to the work area. Models are procedural 3D shapes with visible hubs and openings.</p>
+  <p class="note">Choose a fitting to add it to the work area. Selected fittings use real-scale CC0 GLB models; remaining library items are procedural placeholders.</p>
  </section>
  <section class="group">
   <h3>Selected fitting</h3>
@@ -82,17 +82,19 @@ label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}select{wi
 const statusBox=document.getElementById('status');
 statusBox.innerHTML='Loading 3D engine… <span id="selected"></span>';
 let statusMessage='Loading 3D engine…';
-function setStatus(message){statusMessage=message;statusBox.firstChild.textContent=message+' ';}
-let THREE, OrbitControls;
+function setStatus(message){statusMessage=message;const label=statusBox.firstChild;if(label)label.textContent=message+' ';}
+let THREE, OrbitControls, GLTFLoader;
 try {
   // esm.sh bundles the matching Three.js dependency for mobile Safari.
   THREE = await import('https://esm.sh/three@0.160.0');
   ({ OrbitControls } = await import('https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js'));
+  ({ GLTFLoader } = await import('https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'));
 } catch (primaryError) {
   try {
     // Fallback CDN; the import map above maps OrbitControls' bare "three" import.
     THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     ({ OrbitControls } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js'));
+    ({ GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'));
   } catch (fallbackError) {
     setStatus('3D engine could not load. Check internet connection, then reload. Details: ' + (fallbackError?.message || primaryError?.message || 'CDN error'));
     throw fallbackError;
@@ -143,6 +145,17 @@ const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let selected=n
 const defs=[
  ['90° long sweep','elbow'],['90° short turn','elbowShort'],['45° elbow','elbow45'],['Sanitary tee','tee'],['Wye','wye'],['Combo wye + ⅛ bend','combo'],['Double wye','doubleWye'],['Coupling','coupling'],['Reducer coupling','reducer'],['Cleanout adapter','cleanout'],['Cleanout plug','plug'],['Closet bend','closetBend'],['P-trap','ptrap'],['Trap adapter','trapAdapter'],['1/8 bend','eighthBend']
 ];
+const modelCache={};
+const modelURLs={
+ elbow:'https://www.innerscene.com/api/library/pvc-dwv-long-sweep-1-4-bend-4-in-7c6967ae/download',
+ elbowShort:'https://www.innerscene.com/api/library/pvc-dwv-1-4-bend-90-degrees-4-in-0d0e19c6/download',
+ elbow45:'https://www.innerscene.com/api/library/pvc-dwv-1-8-bend-45-degree-elbow-4-in-hub-x-hub-a1987ea9/download',
+ tee:'https://www.innerscene.com/api/library/pvc-dwv-sanitary-tee-4-in-dcab1b83/download',
+ wye:'https://www.innerscene.com/api/library/pvc-dwv-wye-4-in-af9e7484/download',
+ combo:'https://www.innerscene.com/api/library/pvc-dwv-combination-wye-and-1-8-bend-4-in-2195d0e8/download',
+ coupling:'https://www.innerscene.com/api/library/pvc-dwv-coupling-4-in-900ae629/download',
+ cleanout:'https://www.innerscene.com/api/library/pvc-dwv-cleanout-adapter-with-threaded-plug-4-in-d2568c92/download'
+};
 const lib=document.getElementById('library');
 function makeTubePath(points,r,parent,material=pvc){for(let i=0;i<points.length-1;i++)pipe(parent,points[i],points[i+1],r)}
 function hub(parent,pos,axis,r,len){
@@ -192,7 +205,9 @@ function addElbow(g,angle=Math.PI/2,style='long',r=.16){
  socketAtMouth(g,startMouth,[0,-1,0],r,socketLen);
  socketAtMouth(g,endMouth,endAxis,r,socketLen);
 }
-function createModel(type,size){const g=new THREE.Group();let r= size==='1½″'?.085:size==='2″'?.105:size==='3″'?.13:.16;let L=.95;
+function createModel(type,size){const g=new THREE.Group();
+ if(size==='4″'&&modelCache[type]){const asset=modelCache[type].clone(true);const bounds=new THREE.Box3().setFromObject(asset);const center=bounds.getCenter(new THREE.Vector3());asset.position.sub(center);g.add(asset);g.userData={type,size,sourceModel:true};return g;}
+ let r= size==='1½″'?.085:size==='2″'?.105:size==='3″'?.13:.16;let L=.95;
 if(type==='elbow')addElbow(g,Math.PI/2,'long',r);
 if(type==='elbowShort')addElbow(g,Math.PI/2,'short',r);
 if(type==='elbow45')addElbow(g,Math.PI/4,'45',r);
@@ -233,8 +248,14 @@ function snapshot(){history.push(items.map(o=>({type:o.userData.type,size:o.user
 function restore(s){fixtures.clear();items=[];s.forEach(d=>{let o=createModel(d.type,d.size);o.position.fromArray(d.pos);o.rotation.y=d.rot;fixtures.add(o);items.push(o)});select(null)}
 function select(o){if(selected)selected.traverse(c=>{if(c.isMesh)c.material.emissive?.setHex(0x000000)});selected=o;if(o)o.traverse(c=>{if(c.isMesh&&c.material.emissive)c.material.emissive.setHex(0x234455)});if(document.getElementById('selected'))document.getElementById('selected').textContent=o?'Selected: '+defs.find(d=>d[1]===o.userData.type)?.[0]+' · '+o.userData.size:'';document.getElementById('delete').disabled=!o;document.getElementById('rotate').disabled=!o;document.getElementById('duplicate').disabled=!o}
 document.getElementById('delete').disabled=document.getElementById('rotate').disabled=document.getElementById('duplicate').disabled=true;document.getElementById('undo').disabled=true;
-function add(type){snapshot();let o=createModel(type,document.getElementById('size').value);let n=items.length;o.position.set(((n%5)-2)*1.25,.65,Math.floor(n/5)*1.2-1);fixtures.add(o);items.push(o);select(o)}
-defs.forEach(([name,type])=>{let b=document.createElement('button');b.className='fit';b.innerHTML='<b>'+name+'</b><span>3D PVC · Add</span>';b.onclick=()=>add(type);lib.appendChild(b)});
+function add(type){snapshot();let size=document.getElementById('size').value;let o=createModel(type,size);let n=items.length;o.position.set(((n%5)-2)*1.25,.65,Math.floor(n/5)*1.2-1);fixtures.add(o);items.push(o);select(o);if(size!=='4″'&&modelURLs[type])setStatus('Real source models are currently available in 4-inch size; other sizes use placeholders.');}
+const gltfLoader=new GLTFLoader();
+const modelEntries=Object.entries(modelURLs);
+let loadedCount=0;
+await Promise.all(modelEntries.map(async ([type,url])=>{try{const gltf=await gltfLoader.loadAsync(url);modelCache[type]=gltf.scene;loadedCount++;}catch(err){console.warn('Could not load CC0 model',type,err);}}));
+defs.forEach(([name,type])=>{let b=document.createElement('button');b.className='fit';const real=!!modelCache[type];b.innerHTML='<b>'+name+'</b><span>'+(real?'Real 3D model · Add':'3D placeholder · Add')+'</span>';b.onclick=()=>add(type);lib.appendChild(b)});
+if(loadedCount) setStatus(loadedCount+' real 4-inch PVC models loaded. Tap a fitting to add it. Drag to orbit; pinch to zoom.');
+else setStatus('3D models could not be reached; check connection and reload.');
 document.getElementById('rotate').onclick=()=>{if(!selected)return;snapshot();selected.rotation.y+=Math.PI/4};
 document.getElementById('delete').onclick=()=>{if(!selected)return;snapshot();fixtures.remove(selected);items=items.filter(x=>x!==selected);select(null)};
 document.getElementById('duplicate').onclick=()=>{if(!selected)return;snapshot();let o=createModel(selected.userData.type,selected.userData.size);o.position.copy(selected.position).add(new THREE.Vector3(.7,0,.7));o.rotation.copy(selected.rotation);fixtures.add(o);items.push(o);select(o)};
@@ -253,7 +274,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{const rect=renderer.domEl
 function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(viewport);resize();
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 select(null);
-setStatus('3D house loaded. Tap a fitting in the library to add it. Drag to orbit; pinch to zoom.');
+setStatus(loadedCount+' real 4-inch PVC models loaded. Tap a fitting in the library to add it. Drag to orbit; pinch to zoom.');
 } catch (error) {
   setStatus('3D setup error: ' + (error?.message || String(error)));
   console.error(error);
