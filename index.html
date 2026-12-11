@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Plumbing Pro Simulator 2.3</title>
+<title>Plumbing Pro Simulator 2.4</title>
 <style>
 :root{--bg:#101820;--panel:#192631;--panel2:#223442;--line:#344957;--text:#edf4f7;--muted:#a9bbc5;--accent:#48b8e8;--danger:#e56c65;--good:#65c69a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
@@ -56,14 +56,14 @@ label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}select{wi
 </script>
 </head>
 <body>
-<header><div><strong>🔧 PLUMBING PRO SIMULATOR</strong><br><small>3D DWV training lab · Version 2.3</small></div><small id="saveState">Local session</small></header>
+<header><div><strong>🔧 PLUMBING PRO SIMULATOR</strong><br><small>3D DWV training lab · Version 2.4</small></div><small id="saveState">Local session</small></header>
 <div id="app">
 <aside>
  <section class="group library">
   <h3>DWV fitting library</h3>
   <label for="size">Pipe size</label><select id="size"><option>1½″</option><option>2″</option><option>3″</option><option selected>4″</option></select>
   <div class="grid" id="library"></div>
-  <p class="note">Choose a fitting to add it to the work area. Selected fittings use real-scale CC0 GLB models; remaining library items are procedural placeholders.</p>
+  <p class="note">Choose a fitting to add it to the work area. Fittings are built as complete hollow PVC DWV shapes with molded socket hubs.</p>
  </section>
  <section class="group">
   <h3>Selected fitting</h3>
@@ -191,53 +191,53 @@ function annulusGeometry(radiusOuter,radiusInner,length,segments=40){
  for(let i=0;i<segments;i++){let a=i,b=i+1,ia=2*row+i,ib=2*row+i+1;idx.push(a,ia,ib,a,ib,b);let t= row+i,tn=row+i+1,it=3*row+i,itn=3*row+i+1;idx.push(t,tn,itn,t,itn,it)}
  g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
-function pipe(parent,a,b,r=.13,material=pipeMat){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),dir=B.clone().sub(A),len=dir.length();const mesh=new THREE.Mesh(annulusGeometry(r,r*.78,len),material);mesh.position.copy(A).add(B).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh}
-function curvedPipe(parent,points,r){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));const seg=Math.max(24,points.length*12),radial=40,frames=curve.computeFrenetFrames(seg,false),verts=[],indices=[];const outer=r,inner=r*.78;
- for(let j=0;j<=seg;j++){const c=curve.getPointAt(j/seg),n=frames.normals[j],b=frames.binormals[j];for(const rr of [outer,inner])for(let i=0;i<=radial;i++){const a=i/radial*Math.PI*2;const q=c.clone().addScaledVector(n,Math.cos(a)*rr).addScaledVector(b,Math.sin(a)*rr);verts.push(q.x,q.y,q.z)}}
- const row=radial+1,layer=(seg+1)*row;for(let j=0;j<seg;j++)for(let i=0;i<radial;i++){let a=j*row+i,b=a+1,c=a+row,d=c+1;indices.push(a,c,b,b,c,d);let ai=layer+a,bi=layer+b,ci=layer+c,di=layer+d;indices.push(ai,bi,ci,bi,di,ci)}
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,pipeMat);mesh.castShadow=true;parent.add(mesh);return mesh}
+function ring(parent,point,axis,r,material=pipeMat,tube=.018){
+ const m=new THREE.Mesh(new THREE.TorusGeometry(r,tube,10,48),material);
+ m.position.set(...point);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...axis).normalize());m.castShadow=true;parent.add(m);return m;
+}
+function pipe(parent,a,b,r=.13,material=pipeMat){
+ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),dir=B.clone().sub(A),len=dir.length();
+ const group=new THREE.Group();group.position.copy(A).add(B).multiplyScalar(.5);group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().normalize());parent.add(group);
+ const outer=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,40,1,true),material);outer.castShadow=true;outer.receiveShadow=true;group.add(outer);
+ const bore=new THREE.Mesh(new THREE.CylinderGeometry(r*.79,r*.79,len*.995,40,1,true),inside);group.add(bore);
+ ring(group,[0,-len/2,0],[0,-1,0],r,material,r*.075);ring(group,[0,len/2,0],[0,1,0],r,material,r*.075);
+ return group;
+}
+function curvedPipe(parent,points,r){
+ const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+ const seg=Math.max(40,points.length*16),radial=40;
+ const outer=new THREE.Mesh(new THREE.TubeGeometry(curve,seg,r,radial,false),pipeMat);outer.castShadow=true;outer.receiveShadow=true;parent.add(outer);
+ const bore=new THREE.Mesh(new THREE.TubeGeometry(curve,seg,r*.79,radial,false),inside);parent.add(bore);
+ const start=curve.getPointAt(0),end=curve.getPointAt(1),t0=curve.getTangentAt(0).negate(),t1=curve.getTangentAt(1);
+ ring(parent,start.toArray(),t0.toArray(),r,pipeMat,r*.075);ring(parent,end.toArray(),t1.toArray(),r,pipeMat,r*.075);
+ return outer;
+}
 
 pipe(house,[-4,.35,-2],[-4,.35,3],.14);pipe(house,[-4,.35,3],[4,.35,3],.14);pipe(house,[4,.35,3],[4,.35,-2],.14);pipe(house,[4,.35,-2],[1,.35,-2],.14);
 pipe(house,[-4,.35,-2],[-4,4,-2],.11);pipe(house,[4,.35,-2],[4,4,-2],.11);pipe(house,[0,.35,3],[0,4,3],.11);
 const fixtures=new THREE.Group();scene.add(fixtures);
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let selected=null,items=[],history=[];
 const defs=[
- ['90° long sweep','elbow'],['90° short turn','elbowShort'],['45° elbow','elbow45'],['Sanitary tee','tee'],['Wye','wye'],['Combo wye + ⅛ bend','combo'],['Double wye','doubleWye'],['Coupling','coupling'],['Reducer coupling','reducer'],['Cleanout adapter','cleanout'],['Cleanout plug','plug'],['Closet bend','closetBend'],['P-trap','ptrap'],['Trap adapter','trapAdapter'],['1/8 bend','eighthBend']
+ ['90° long sweep','elbow'],['90° short turn','elbowShort'],['45° elbow','elbow45'],['Sanitary tee','tee'],['Wye','wye'],['Combo wye','comboWye'],['Combo wye + ⅛ bend','combo'],['Double wye','doubleWye'],['Coupling','coupling'],['Reducer coupling','reducer'],['Cleanout adapter','cleanout'],['Cleanout plug','plug'],['Closet bend','closetBend'],['P-trap','ptrap'],['Trap adapter','trapAdapter'],['1/8 bend','eighthBend']
 ];
 const modelCache={};
-const modelURLs={
- elbow:'https://www.innerscene.com/api/library/pvc-dwv-long-sweep-1-4-bend-4-in-7c6967ae/download',
- elbowShort:'https://www.innerscene.com/api/library/pvc-dwv-1-4-bend-90-degrees-4-in-0d0e19c6/download',
- elbow45:'https://www.innerscene.com/api/library/pvc-dwv-1-8-bend-45-degree-elbow-4-in-hub-x-hub-a1987ea9/download',
- tee:'https://www.innerscene.com/api/library/pvc-dwv-sanitary-tee-4-in-dcab1b83/download',
- wye:'https://www.innerscene.com/api/library/pvc-dwv-wye-4-in-af9e7484/download',
- combo:'https://www.innerscene.com/api/library/pvc-dwv-combination-wye-and-1-8-bend-4-in-2195d0e8/download',
- coupling:'https://www.innerscene.com/api/library/pvc-dwv-coupling-4-in-900ae629/download',
- cleanout:'https://www.innerscene.com/api/library/pvc-dwv-cleanout-adapter-with-threaded-plug-4-in-d2568c92/download'
-};
+const modelURLs={};
 const lib=document.getElementById('library');
 function makeTubePath(points,r,parent,material=pvc){for(let i=0;i<points.length-1;i++)pipe(parent,points[i],points[i+1],r)}
 function hub(parent,pos,axis,r,len){
- // A real socket hub: the opening is coaxial with the pipe, not a sideways loop.
- // The subtle rim sits in the plane of the socket mouth (perpendicular to its axis).
  const g=new THREE.Group();g.position.set(...pos);
- g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...axis).normalize());
- parent.add(g);
- const socketR=r*1.24;
- const shell=new THREE.Mesh(annulusGeometry(socketR,r*.78,len,48),pvc);
- shell.castShadow=true;shell.receiveShadow=true;g.add(shell);
- const lip=new THREE.Mesh(new THREE.TorusGeometry(socketR*.985,.010,8,48),pvc);
- lip.rotation.x=Math.PI/2;
- lip.position.y=len/2-.006;
- lip.castShadow=true;g.add(lip);
+ const direction=new THREE.Vector3(...axis).normalize();g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction);parent.add(g);
+ const socketR=r*1.28;
+ const shell=new THREE.Mesh(new THREE.CylinderGeometry(socketR,socketR,len,48,1,true),pvc);shell.castShadow=true;shell.receiveShadow=true;g.add(shell);
+ const bore=new THREE.Mesh(new THREE.CylinderGeometry(r*.80,r*.80,len*.99,48,1,true),inside);g.add(bore);
+ // Thick molded bell lip at the socket mouth, normal aligned with the socket axis.
+ ring(g,[0,len/2,0],[0,1,0],socketR,pvc,Math.max(.012,r*.085));
  return g;
 }
 function socketAtMouth(parent,mouth,outwardAxis,r,len=.42){
- // DWV hub sits behind the socket mouth; the lip is at the open end.
  const axis=new THREE.Vector3(...outwardAxis).normalize();
  const center=new THREE.Vector3(...mouth).addScaledVector(axis,-len/2);
- const socket=hub(parent,center.toArray(),axis.toArray(),r,len);
- return socket;
+ return hub(parent,center.toArray(),axis.toArray(),r,len);
 }
 function addElbow(g,angle=Math.PI/2,style='long',r=.16){
  // One-piece hollow DWV elbow. The centerline radius is proportional to pipe size:
@@ -270,37 +270,38 @@ function createModel(type,size){const g=new THREE.Group();
 if(type==='elbow')addElbow(g,Math.PI/2,'long',r);
 if(type==='elbowShort')addElbow(g,Math.PI/2,'short',r);
 if(type==='elbow45')addElbow(g,Math.PI/4,'45',r);
-if(type==='tee'||type==='testtee'){pipe(g,[-.52,0,0],[.52,0,0],r);pipe(g,[0,0,0],[0,.7,0],r);hub(g,[-.5,0,0],[1,0,0],r,.32);hub(g,[.5,0,0],[-1,0,0],r,.32);hub(g,[0,.65,0],[0,-1,0],r,.32);if(type==='testtee')hub(g,[0,.75,0],[0,1,0],r*.8,.18)}
-if(type==='wye'||type==='combo'){pipe(g,[-.6,0,0],[.6,0,0],r);pipe(g,[0,0,0],[.52,.52,0],r);hub(g,[-.58,0,0],[1,0,0],r,.34);hub(g,[.58,0,0],[-1,0,0],r,.34);hub(g,[.49,.49,0],[-.707,-.707,0],r,.34);if(type==='combo'){pipe(g,[.52,.52,0],[.68,.72,0],r*.95)}}
+if(type==='tee'||type==='testtee'){pipe(g,[-.52,0,0],[.52,0,0],r);pipe(g,[0,0,0],[0,.7,0],r);hub(g,[-.5,0,0],[-1,0,0],r,.32);hub(g,[.5,0,0],[1,0,0],r,.32);hub(g,[0,.65,0],[0,1,0],r,.32);if(type==='testtee')hub(g,[0,.75,0],[0,1,0],r*.8,.18)}
+if(type==='wye'||type==='comboWye'||type==='combo'){pipe(g,[-.72,0,0],[.72,0,0],r);curvedPipe(g,[[-.08,0,0],[.10,.08,0],[.30,.28,0],[.55,.53,0]],r);hub(g,[-.72,0,0],[-1,0,0],r,.36);hub(g,[.72,0,0],[1,0,0],r,.36);hub(g,[.55,.53,0],[.707,.707,0],r,.36);if(type==='combo'){curvedPipe(g,[[.55,.53,0],[.68,.70,0],[.72,.91,0],[.72,1.08,0]],r);hub(g,[.72,1.08,0],[0,1,0],r,.36)}}
 if(type==='doubleTee'){pipe(g,[-.55,0,0],[.55,0,0],r);pipe(g,[0,0,0],[0,.62,0],r);pipe(g,[0,0,0],[0,-.62,0],r);hub(g,[-.55,0,0],[1,0,0],r,.3);hub(g,[.55,0,0],[-1,0,0],r,.3);hub(g,[0,.6,0],[0,-1,0],r,.3);hub(g,[0,-.6,0],[0,1,0],r,.3)}
-if(type==='ptrap'){pipe(g,[-.55,.35,0],[-.25,.35,0],r);pipe(g,[-.25,.35,0],[-.25,-.25,0],r);pipe(g,[-.25,-.25,0],[.25,-.25,0],r);pipe(g,[.25,-.25,0],[.25,.35,0],r);pipe(g,[.25,.35,0],[.55,.35,0],r);hub(g,[-.55,.35,0],[1,0,0],r,.28);hub(g,[.55,.35,0],[-1,0,0],r,.28)}
-if(type==='coupling'){hub(g,[-.36,0,0],[1,0,0],r,.72)}
-if(type==='reducer'){const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r*1.2,.7,32),pvc);m.rotation.z=Math.PI/2;g.add(m);hub(g,[-.36,0,0],[1,0,0],r*1.2,.2);hub(g,[.36,0,0],[-1,0,0],r*.72,.2)}
+if(type==='ptrap'){curvedPipe(g,[[-.68,.42,0],[-.38,.42,0],[-.28,.34,0],[-.28,-.20,0],[-.18,-.34,0],[.18,-.34,0],[.30,-.20,0],[.30,.36,0],[.42,.44,0],[.68,.44,0]],r);hub(g,[-.68,.42,0],[-1,0,0],r,.34);hub(g,[.68,.44,0],[1,0,0],r,.34);const nut=new THREE.Mesh(new THREE.CylinderGeometry(r*1.42,r*1.42,.18,6),pvc);nut.rotation.z=Math.PI/2;nut.position.set(.48,.44,0);g.add(nut)}
+if(type==='coupling'){pipe(g,[-.48,0,0],[.48,0,0],r);const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(r*1.28,r*1.28,.78,48,1,true),pvc);sleeve.rotation.z=Math.PI/2;g.add(sleeve);hub(g,[-.43,0,0],[-1,0,0],r,.36);hub(g,[.43,0,0],[1,0,0],r,.36)}
+if(type==='reducer'){const small=r*.72,big=r*1.2;pipe(g,[-.48,0,0],[.48,0,0],small);const body=new THREE.Mesh(new THREE.CylinderGeometry(big,big,.86,48,1,true),pvc);body.rotation.z=Math.PI/2;g.add(body);const transition=new THREE.Mesh(new THREE.CylinderGeometry(small,big,.22,48,1,true),pvc);transition.rotation.z=Math.PI/2;transition.position.x=.28;g.add(transition);hub(g,[-.43,0,0],[-1,0,0],big,.36);hub(g,[.43,0,0],[1,0,0],small,.36)}
 if(type==='cleanout'){
  // DWV cleanout adapter: straight vertical body, lateral branch, female cleanout socket and removable threaded plug.
- pipe(g,[0,-.54,0],[0,.39,0],r);
- hub(g,[0,-.48,0],[0,-1,0],r,.38);
- pipe(g,[-.68,-.16,0],[-.04,-.16,0],r*.92);
- hub(g,[-.68,-.16,0],[-1,0,0],r*.92,.38);
+ pipe(g,[0,-.72,0],[0,.34,0],r);
+ hub(g,[0,-.72,0],[0,-1,0],r,.38);
+ pipe(g,[-.72,-.20,0],[-.04,-.20,0],r*.92);
+ hub(g,[-.72,-.20,0],[-1,0,0],r*.92,.38);
  // Raised female cleanout boss around the top opening.
- const boss=new THREE.Mesh(annulusGeometry(r*1.42,r*.80,.19,48),pvc);boss.position.y=.47;g.add(boss);
- const rim=new THREE.Mesh(new THREE.TorusGeometry(r*1.39,.025,12,48),pvc);rim.position.y=.565;g.add(rim);
+ const boss=new THREE.Mesh(new THREE.CylinderGeometry(r*1.42,r*1.42,.22,48,1,true),pvc);boss.position.y=.47;g.add(boss);
+ const bossBore=new THREE.Mesh(new THREE.CylinderGeometry(r*.82,r*.82,.21,48,1,true),inside);bossBore.position.y=.47;g.add(bossBore);
+ ring(g,[0,.58,0],[0,1,0],r*1.42,pvc,.025);
  // Short round threaded cap with a low hex wrench head (not a tall solid cylinder).
  const capBody=new THREE.Mesh(new THREE.CylinderGeometry(r*1.12,r*1.12,.13,48),pvc);capBody.position.y=.61;g.add(capBody);
  for(let i=0;i<4;i++){const ridge=new THREE.Mesh(new THREE.TorusGeometry(r*1.12,.012,8,48),pvc);ridge.rotation.x=Math.PI/2;ridge.position.y=.56+i*.032;g.add(ridge)}
  const capHead=new THREE.Mesh(new THREE.CylinderGeometry(r*.88,r*.88,.095,6),pvc);capHead.position.y=.72;capHead.rotation.y=Math.PI/6;g.add(capHead);
 }
-if(type==='doubleWye'){pipe(g,[-.62,0,0],[.62,0,0],r);for(const side of [-1,1]){pipe(g,[side*.05,0,0],[side*.52,.48,0],r);hub(g,[side*.60,0,0],[-side,0,0],r,.32);hub(g,[side*.52,.48,0],[-side*.72,-.69,0],r,.34)}}
+if(type==='doubleWye'){pipe(g,[-.62,0,0],[.62,0,0],r);for(const side of [-1,1]){pipe(g,[side*.05,0,0],[side*.52,.48,0],r);hub(g,[side*.60,0,0],[side,0,0],r,.32);hub(g,[side*.52,.48,0],[side*.72,.69,0],r,.34)}}
 if(type==='plug'){
  // Separate cleanout plug: threaded cylindrical shank with a raised hex wrench head.
  const shank=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r*.86,.34,40),pvc);shank.position.y=-.04;g.add(shank);
  for(let i=0;i<5;i++){const thread=new THREE.Mesh(new THREE.TorusGeometry(r*.84,.014,8,40),pvc);thread.rotation.x=Math.PI/2;thread.position.y=-.18+i*.065;g.add(thread)}
  const shoulder=new THREE.Mesh(new THREE.CylinderGeometry(r*1.02,r*.94,.08,40),pvc);shoulder.position.y=.17;g.add(shoulder);
- const head=new THREE.Mesh(new THREE.CylinderGeometry(r*1.18,r*1.18,.17,6),pvc);head.position.y=.29;head.rotation.y=Math.PI/6;g.add(head);
+ const head=new THREE.Mesh(new THREE.CylinderGeometry(r*1.10,r*1.10,.13,4),pvc);head.position.y=.29;head.rotation.y=Math.PI/4;g.add(head);
  // Small flat top face makes the hex head read clearly in the isometric view.
 }
-if(type==='closetBend'){pipe(g,[0,-.48,0],[0,.18,0],r);curvedPipe(g,[[0,-.48,0],[0,-.1,0],[.10,.22,0],[.42,.35,0],[.72,.35,0]],r);hub(g,[0,-.48,0],[0,-1,0],r,.34);hub(g,[.72,.35,0],[1,0,0],r,.34)}
-if(type==='trapAdapter'){pipe(g,[-.38,0,0],[.38,0,0],r*.85);hub(g,[-.38,0,0],[1,0,0],r,.32);hub(g,[.38,0,0],[-1,0,0],r*.82,.32);const collar=new THREE.Mesh(annulusGeometry(r*1.25,r*.78,.14,40),pvc);collar.position.x=.12;collar.rotation.z=Math.PI/2;g.add(collar)}
+if(type==='closetBend'){curvedPipe(g,[[0,-.72,0],[0,-.35,0],[.04,-.04,0],[.20,.20,0],[.48,.30,0],[.76,.30,0]],r);hub(g,[0,-.72,0],[0,-1,0],r,.40);hub(g,[.76,.30,0],[1,0,0],r,.40);const flange=new THREE.Mesh(new THREE.CylinderGeometry(r*1.55,r*1.55,.10,48),pvc);flange.rotation.z=Math.PI/2;flange.position.set(.58,.30,0);g.add(flange)}
+if(type==='trapAdapter'){pipe(g,[-.50,0,0],[.50,0,0],r*.82);hub(g,[-.50,0,0],[-1,0,0],r,.36);hub(g,[.50,0,0],[1,0,0],r*.82,.30);const nut=new THREE.Mesh(new THREE.CylinderGeometry(r*1.42,r*1.42,.20,6),pvc);nut.rotation.z=Math.PI/2;nut.position.x=.22;g.add(nut);const collar=new THREE.Mesh(new THREE.CylinderGeometry(r*1.18,r*1.18,.13,48,1,true),pvc);collar.rotation.z=Math.PI/2;collar.position.x=.38;g.add(collar)}
 if(type==='eighthBend'){addElbow(g,Math.PI/4,'eighth',r)}
 g.userData={type,size};return g}
 function snapshot(){history.push(items.map(o=>({type:o.userData.type,size:o.userData.size,pos:o.position.toArray(),rot:o.rotation.y})));if(history.length>40)history.shift();document.getElementById('undo').disabled=false}
@@ -312,7 +313,7 @@ const gltfLoader=new GLTFLoader();
 const modelEntries=Object.entries(modelURLs);
 let loadedCount=0;
 await Promise.all(modelEntries.map(async ([type,url])=>{try{const gltf=await gltfLoader.loadAsync(url);modelCache[type]=gltf.scene;loadedCount++;}catch(err){console.warn('Could not load CC0 model',type,err);}}));
-defs.forEach(([name,type])=>{let b=document.createElement('button');b.className='fit';const real=!!modelCache[type];b.innerHTML='<b>'+name+'</b><span>'+(real?'Real 3D model · Add':'3D placeholder · Add')+'</span>';b.onclick=()=>add(type);lib.appendChild(b)});
+defs.forEach(([name,type])=>{let b=document.createElement('button');b.className='fit';const real=!!modelCache[type];b.innerHTML='<b>'+name+'</b><span>3D PVC fitting · Add</span>';b.onclick=()=>add(type);lib.appendChild(b)});
 if(loadedCount) setStatus(loadedCount+' real 4-inch PVC models loaded. Tap a fitting to add it. Drag to orbit; pinch to zoom.');
 else setStatus('3D models could not be reached; check connection and reload.');
 document.getElementById('rotate').onclick=()=>{if(!selected)return;snapshot();selected.rotation.y+=Math.PI/4};
